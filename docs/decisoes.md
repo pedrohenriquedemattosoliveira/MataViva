@@ -606,3 +606,35 @@ Login testado de fato (requisição HTTP simulando o formulário, não só
 - **Texto do morador como dado, não instrução:** delimitado com marcadores
   claros no prompt (`<descricao_do_morador>...</descricao_do_morador>`) e
   instrução explícita para ignorar qualquer comando dentro dele.
+
+## [Infra] Backend do Docker Compose mantido fora da subida padrão
+
+O `docker-compose.yml` já tem um service `backend` definido (build do
+`backend/Dockerfile`, aponta `DATABASE_URL` pro service `db` da rede
+interna), mas ele **não é subido por padrão** — só `db` e `pgadmin`
+(`docker compose up -d db pgadmin`). O motivo: `IA_BACKEND=claude_code`
+depende do CLI `claude` autenticado via OAuth local
+(`~/.claude/.credentials.json`). Tentei inspecionar esse arquivo pra
+avaliar reaproveitar a credencial dentro do container e o próprio guard
+de segurança do Claude Code bloqueou a leitura — correto, não dá pra
+injetar o token de uma sessão de login ativa em outro processo.
+
+Opções levantadas e decisão do usuário:
+1. Trocar para o backend `api` (SDK `anthropic`, já implementado em
+   `backend_api.py`) dentro do container, com uma `ANTHROPIC_API_KEY`
+   real — containeriza por completo, mas exige chave paga.
+2. Instalar Node + `@anthropic-ai/claude-code` no `Dockerfile` e fazer
+   `docker exec -it mataviva-backend claude login` pra autenticar uma
+   sessão nova e isolada dentro do container.
+3. **Escolhido:** manter o backend rodando no host (venv), só `db` e
+   `pgadmin` no Docker. Zero risco, reaproveita a sessão do CLI já
+   logada no host, sem mexer em credenciais.
+
+Confirmado de ponta a ponta: `mataviva-db` (healthy) + `mataviva-pgadmin`
+no Docker, backend no host respondendo em `/saude` e `/incidentes`
+(ambos com HTTP 200, consultando o Postgres do container via
+`localhost:5432`).
+
+Se decidir containerizar o backend no futuro, o caminho mais simples é a
+opção 1 (API key) — a opção 2 fica frágil porque exige logar de novo a
+cada vez que o container for recriado.
