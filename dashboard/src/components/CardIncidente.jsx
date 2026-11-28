@@ -11,7 +11,7 @@ const PROXIMO_STATUS = {
   controlada: "encerrada",
 };
 
-export default function CardIncidente({ incidente, onAtualizarStatus }) {
+export default function CardIncidente({ incidente, onAtualizarStatus, onSelecionar }) {
   const corScore = incidente.score >= 60 ? "text-alerta" : "text-cotia";
   const proximoStatus = PROXIMO_STATUS[incidente.status];
 
@@ -34,14 +34,24 @@ export default function CardIncidente({ incidente, onAtualizarStatus }) {
         {incidente.longitude.toFixed(4)}
       </p>
 
-      {proximoStatus && (
-        <button
-          onClick={() => onAtualizarStatus(incidente.id, proximoStatus)}
-          className="mt-3 rounded-md bg-cotia px-3 py-1.5 text-xs font-semibold text-white"
-        >
-          Marcar como {STATUS_LABEL[proximoStatus].toLowerCase()}
-        </button>
-      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {onSelecionar && (
+          <button
+            onClick={() => onSelecionar(incidente)}
+            className="rounded-md border border-cotia px-3 py-1.5 text-xs font-semibold text-cotia"
+          >
+            Ver detalhes
+          </button>
+        )}
+        {proximoStatus && onAtualizarStatus && (
+          <button
+            onClick={() => onAtualizarStatus(incidente.id, proximoStatus)}
+            className="rounded-md bg-cotia px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Marcar como {STATUS_LABEL[proximoStatus].toLowerCase()}
+          </button>
+        )}
+      </div>
     </li>
   );
 }
