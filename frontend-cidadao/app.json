@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "MataViva",
+    "slug": "mataviva-cidadao",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O MataViva precisa acessar suas fotos para anexar uma imagem à denúncia.",
+          "cameraPermission": "O MataViva usa a câmera para fotografar o local da ocorrência.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O MataViva usa sua localização para registrar onde está a ocorrência."
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.pedro_martes00.matavivacidadao"
+    }
+  }
+}
