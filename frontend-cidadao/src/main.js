@@ -5,6 +5,14 @@ import { enviarDenuncia } from "./api.js";
 
 const app = document.getElementById("app");
 
+const STATUS_LABEL = {
+  nova: "Nova — aguardando triagem",
+  em_deslocamento: "Em deslocamento",
+  controlada: "Controlada",
+  encerrada: "Encerrada",
+  descartada: "Descartada",
+};
+
 let fotoSelecionada = null;
 let localizacao = null;
 
@@ -149,7 +157,7 @@ function renderConfirmacao(denuncia) {
       <h1 class="mt-4 text-xl font-bold text-cotia">Denúncia enviada</h1>
       <p class="mt-2 text-sm text-gray-600">
         Protocolo #${denuncia.id} — status atual:
-        <strong>${denuncia.status}</strong>.
+        <strong>${STATUS_LABEL[denuncia.status] ?? denuncia.status}</strong>.
       </p>
       <p class="mt-1 text-sm text-gray-600">
         A Defesa Civil de Cotia receberá esta denúncia agrupada com outras

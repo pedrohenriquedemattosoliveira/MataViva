@@ -1,5 +1,17 @@
 # Decisões — Camada de IA
 
+## [F4] PWA — tela de confirmação com status da denúncia
+
+A tela já existia (protocolo + status), mas mostrava o valor cru do
+banco (`"nova"`, `"em_deslocamento"` etc.) em vez de um rótulo legível
+pro morador. O dashboard já tinha esse mapa de rótulos
+(`STATUS_LABEL` em `CardIncidente.jsx`/`DetalheIncidente.jsx`) — apliquei
+o mesmo em `frontend-cidadao/src/main.js`, com uma frase um pouco mais
+explicativa pro status inicial ("Nova — aguardando triagem", já que é
+o que o morador vê na grande maioria das vezes, logo após enviar).
+Confirmado servido sem erro de build pelo Vite (dev server já estava no
+ar, testando conexão via ZeroTier nesta sessão).
+
 ## [F5] Dashboard — mapa de calor (satélite + denúncias)
 
 O mapa de calor só mostrava `incidentes` (denúncias já agrupadas); não
