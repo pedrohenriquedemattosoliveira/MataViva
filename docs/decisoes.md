@@ -1,5 +1,147 @@
 # Decisões — Camada de IA
 
+## [F4] PWA — tela de confirmação com status da denúncia
+
+A tela já existia (protocolo + status), mas mostrava o valor cru do
+banco (`"nova"`, `"em_deslocamento"` etc.) em vez de um rótulo legível
+pro morador. O dashboard já tinha esse mapa de rótulos
+(`STATUS_LABEL` em `CardIncidente.jsx`/`DetalheIncidente.jsx`) — apliquei
+o mesmo em `frontend-cidadao/src/main.js`, com uma frase um pouco mais
+explicativa pro status inicial ("Nova — aguardando triagem", já que é
+o que o morador vê na grande maioria das vezes, logo após enviar).
+Confirmado servido sem erro de build pelo Vite (dev server já estava no
+ar, testando conexão via ZeroTier nesta sessão).
+
+## [F5] Dashboard — mapa de calor (satélite + denúncias)
+
+O mapa de calor só mostrava `incidentes` (denúncias já agrupadas); não
+havia nenhum endpoint nem código pra trazer `focos_satelite` — a parte
+"satélite" do nome da tarefa não existia ainda. Faltava:
+
+1. **Endpoint novo** `GET /focos` (`backend/app/routers/focos_satelite.py`,
+   registrado em `main.py`) — não existia nenhuma rota pra essa tabela.
+2. **`dashboard/src/api.js`**: `listarFocos()`.
+3. **`App.jsx`**: busca focos no mesmo polling de 15s dos incidentes
+   (falha ao buscar focos não derruba o painel — só loga no console,
+   já que é um complemento do mapa, não o dado principal).
+4. **`MapaCalor.jsx`**: agora recebe `focos` além de `incidentes` e
+   combina os dois no mesmo `heatLayer` (peso do foco = FRP normalizado
+   quando disponível, ou 0.5 fixo quando não — caso do histórico INPE,
+   que não tem essa métrica). Focos ganharam marcador próprio (círculo
+   laranja, menor que o de incidente) com popup mostrando fonte, data e
+   FRP.
+
+### Teste de ponta a ponta (real, com Docker)
+
+Docker Desktop estava pausado manualmente — perguntei antes de mexer
+(não é algo pra "corrigir" sozinho) e o usuário despausou. Depois disso:
+subi banco + backend + dashboard de verdade.
+
+- `GET /focos` com `Origin: http://localhost:5174` (simulando o fetch
+  real do navegador) → `access-control-allow-origin` correto, **32
+  focos reais** devolvidos (o histórico do INPE importado no `[F1]`).
+- Criei uma denúncia real (foto real de incêndio) → `GET /incidentes`
+  com o mesmo teste de CORS → incidente com score, resumo da IA e a
+  denúncia aninhada, tudo correto.
+- Busquei os arquivos `.jsx` direto do Vite (`App.jsx`,
+  `MapaCalor.jsx`) para confirmar que compilam sem erro de sintaxe/JSX
+  (status 200, sem erro de transform).
+
+**Mesma limitação da tarefa `[F4]`:** sem ferramenta de navegador nesta
+sessão, não dá pra confirmar visualmente que o heatmap renderiza bonito
+no mapa (cores, raio, sobreposição). O que foi verificado prova que os
+dados chegam certos e o código compila; a parte puramente visual
+(Leaflet renderizando o canvas do heatmap) fica para uma conferência
+sua com `npm run dev` nos dois front-ends.
+
+Dados de teste (denúncia, incidente, upload) removidos do banco depois.
+Suíte do backend: 56/56.
+
+## [F4] PWA — aviso fixo "Em emergência, ligue 193"
+
+O aviso já existia (`frontend-cidadao/src/main.js`), mas só como um
+`<header>` normal no topo do HTML — num formulário mais longo numa tela
+pequena, rolar a página fazia o aviso sair da tela, o que não cumpre
+"fixo" de verdade. Troquei para `position: sticky` (classes Tailwind
+`sticky top-0 z-10 shadow-md`), nas duas telas (formulário e
+confirmação), para o aviso ficar sempre visível independente do scroll.
+
+**Verificação:** esta sessão não tem nenhuma ferramenta de navegador
+disponível (sem Claude in Chrome, sem browser embutido, sem
+computer-use — confirmado tentando carregar cada uma). Não dá pra
+confirmar visualmente com scroll de verdade. O que verifiquei por outros
+meios:
+- Subi o Vite dev server de verdade e busquei o JS servido — as classes
+  `sticky top-0 z-10` estão no HTML gerado, nas duas telas.
+- Busquei o CSS processado pelo Tailwind (também do dev server real, não
+  suposição) e confirmei que ele compila exatamente
+  `.sticky { position: sticky; } .top-0 { top: 0px; } .z-10 { z-index: 10; }`
+  — ou seja, as classes existem e fazem o que deveriam.
+- Conferi que nenhum elemento ancestral (`body`, `#app`) tem
+  `overflow` restringindo o contexto de scroll, o que quebraria o
+  `sticky`.
+
+Recomendo uma conferência visual rápida sua (abrir `npm run dev` em
+`frontend-cidadao/` e rolar o formulário no celular ou no DevTools em
+modo responsivo) antes da demo, já que isso eu não consegui fazer nesta
+sessão.
+
+## [F3] Score de prioridade — proximidade de casas (OSM/Overpass)
+
+Única peça desse score que estava deliberadamente fora do MVP original
+(`distancia_area_sensivel_m=None` fixo, comentário "TODO: cruzar com
+OSM/Overpass"). Implementada agora:
+
+- **Novo módulo** `backend/app/services/proximidade.py`:
+  `distancia_casa_mais_proxima(lat, lon)` consulta o Overpass API
+  (OpenStreetMap, sem chave) por `building` com tags residenciais
+  (`house`, `residential`, `detached`, `semidetached_house`, `terrace`,
+  `bungalow`, `apartments`, `farm` — exclui `industrial`, `retail`,
+  `church` etc., que não são "casas"), num raio de 1000m, e calcula a
+  distância por Haversine até a mais próxima.
+- **Integrado em `services/incidentes.py`**: `distancia_casa` entra em
+  `EntradaScore.distancia_area_sensivel_m` (o score em si, em
+  `score_prioridade.py`, não foi tocado) e, quando dentro do raio,
+  `"casas"` entra na lista `proximidade` do resumo gerado pela IA.
+- **Tratamento de falha**: igual ao padrão de `clima.py` — o módulo
+  deixa o erro de rede propagar, e quem decide o fallback é
+  `services/incidentes.py` (`try/except` ali, loga e usa `None`,
+  nunca derruba o fluxo).
+
+### Teste real e o problema que apareceu no meio do caminho
+
+Primeira chamada real (query completa, sem filtro de tag) funcionou
+perfeitamente: 100 elementos retornados para o centro de Cotia, com
+`building=house` sendo a tag mais comum (47 ocorrências) — confirma que
+o endpoint, a query e o parsing estão corretos.
+
+Nas tentativas seguintes (já com o módulo final), `overpass-api.de`
+passou a recusar conexão de forma consistente — testado: **não é
+problema de rede local** (`google.com` e
+`nominatim.openstreetmap.org` responderam normalmente no mesmo momento)
+nem de rate-limit específico da minha query (até o endpoint leve
+`/api/status` deu timeout); testei também 3 mirrors alternativos
+(`lz4.overpass-api.de`, `overpass.kumi.systems`,
+`overpass.openstreetmap.ru`) — todos com o mesmo problema. É
+instabilidade do serviço público em si, fora do meu controle.
+
+**Estado final:** código completo, testado com dados reais uma vez
+(prova de que a lógica funciona), coberto por 6 testes automatizados
+mockados (`tests/test_proximidade.py` — acha a mais próxima entre
+várias, lista vazia retorna `None`, elemento sem coordenadas é
+ignorado, erro HTTP e erro de rede propagam corretamente, a query usa
+o raio configurado e as tags certas). Suíte completa: 56/56.
+
+**Risco para a demo:** o Overpass é um serviço público gratuito sem
+SLA — pode estar instável de novo na hora da apresentação. Isso **não
+quebra o app**: cai em `distancia_area_sensivel_m=None`, o score
+simplesmente não soma os pontos de proximidade (0 em vez de até 15),
+sem erro visível pro operador. Se quiser testar de novo mais perto da
+demo: `python -c "from app.services.proximidade import
+distancia_casa_mais_proxima as d; print(d(-23.6039, -46.9186))"` a
+partir de `backend/` — deve devolver um número de metros (positivo) se
+o serviço estiver respondendo.
+
 ## [F3] Card de resumo gerado pelo Claude explicando o score
 
 Já implementado (`ia.gerar_resumo(DadosResumo)`, chamado de

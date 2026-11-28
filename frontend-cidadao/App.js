@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import * as ImageManipulator from "expo-image-manipulator";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { enviarDenuncia } from "./src/api.js";
@@ -38,7 +38,7 @@ async function otimizarFoto(asset) {
 
   const imagemRenderizada = await contexto.renderAsync();
   const imagemJpeg = await imagemRenderizada.saveAsync({
-    format: ImageManipulator.SaveFormat.JPEG,
+    format: SaveFormat.JPEG,
     compress: 0.8,
   });
 

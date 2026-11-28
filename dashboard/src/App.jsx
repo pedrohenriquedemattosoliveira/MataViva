@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { atualizarStatusIncidente, listarIncidentes } from "./api.js";
+import { atualizarStatusIncidente, listarFocos, listarIncidentes } from "./api.js";
 import DetalheIncidente from "./components/DetalheIncidente.jsx";
 import ListaOcorrencias from "./components/ListaOcorrencias.jsx";
 import MapaCalor from "./components/MapaCalor.jsx";
@@ -10,6 +10,7 @@ const STATUS_FINALIZADOS = new Set(["encerrada", "descartada"]);
 
 export default function App() {
   const [incidentes, setIncidentes] = useState([]);
+  const [focos, setFocos] = useState([]);
   const [erro, setErro] = useState(null);
   const [tela, setTela] = useState("ativas");
   const [incidenteSelecionadoId, setIncidenteSelecionadoId] = useState(null);
@@ -34,11 +35,25 @@ export default function App() {
     }
   }, []);
 
+  const carregarFocos = useCallback(async () => {
+    try {
+      setFocos(await listarFocos());
+    } catch (e) {
+      // focos de satélite são um complemento do mapa de calor — uma falha aqui
+      // não deve impedir o painel de mostrar as denúncias.
+      console.error("Não foi possível carregar os focos de satélite.", e);
+    }
+  }, []);
+
   useEffect(() => {
     carregarIncidentes();
-    const intervalo = setInterval(carregarIncidentes, INTERVALO_ATUALIZACAO_MS);
+    carregarFocos();
+    const intervalo = setInterval(() => {
+      carregarIncidentes();
+      carregarFocos();
+    }, INTERVALO_ATUALIZACAO_MS);
     return () => clearInterval(intervalo);
-  }, [carregarIncidentes]);
+  }, [carregarIncidentes, carregarFocos]);
 
   const handleAtualizarStatus = async (incidenteId, status) => {
     await atualizarStatusIncidente(incidenteId, status);
@@ -96,7 +111,7 @@ export default function App() {
         {tela === "ativas" && (
           <div className="flex min-h-full gap-4">
             <section className="min-h-[28rem] w-2/3 rounded-lg bg-white p-2 shadow">
-              <MapaCalor incidentes={incidentesAtivos} />
+              <MapaCalor incidentes={incidentesAtivos} focos={focos} />
             </section>
 
             <section className="w-1/3 overflow-y-auto">
