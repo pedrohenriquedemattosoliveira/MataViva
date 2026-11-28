@@ -37,7 +37,8 @@ export default function MapaCalor({ incidentes }) {
     marcadoresRef.current = incidentes.map((incidente) =>
       L.circleMarker([incidente.latitude, incidente.longitude], {
         radius: 6,
-        color: incidente.score >= 60 ? "#dc2626" : "#15803d",
+        color: "#dc2626",
+        fillColor: "#dc2626",
         fillOpacity: 0.8,
       })
         .bindPopup(

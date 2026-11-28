@@ -27,11 +27,18 @@ function renderFormulario() {
       <form id="form-denuncia" class="mt-6 flex flex-col gap-4">
         <div>
           <label class="block text-sm font-medium">Foto do local</label>
-          <button type="button" id="btn-foto"
-            class="mt-1 w-full rounded-md border-2 border-dashed border-gray-300 py-6 text-sm text-gray-500">
-            Toque para tirar/escolher uma foto
-          </button>
-          <img id="preview-foto" class="mt-2 hidden w-full rounded-md object-cover" />
+          <div class="mt-1 flex gap-2">
+            <button type="button" id="btn-escolher-foto"
+              class="flex-1 rounded-md border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700">
+              Escolher foto
+            </button>
+            <button type="button" id="btn-tirar-foto"
+              class="flex-1 rounded-md bg-gray-100 px-3 py-3 text-sm text-gray-700">
+              Tirar foto
+            </button>
+          </div>
+          <img id="preview-foto" alt="Pré-visualização da foto selecionada"
+            class="mt-2 hidden w-full rounded-md object-cover" />
         </div>
 
         <div>
@@ -69,15 +76,18 @@ function renderFormulario() {
     </main>
   `;
 
-  const inputFoto = criarInputFoto((arquivo) => {
+  const aoSelecionarFoto = (arquivo) => {
     fotoSelecionada = arquivo;
     const preview = document.getElementById("preview-foto");
     preview.src = URL.createObjectURL(arquivo);
     preview.classList.remove("hidden");
-  });
-  document.body.appendChild(inputFoto);
+  };
+  const inputEscolherFoto = criarInputFoto(aoSelecionarFoto);
+  const inputCamera = criarInputFoto(aoSelecionarFoto, true);
+  document.body.append(inputEscolherFoto, inputCamera);
 
-  document.getElementById("btn-foto").addEventListener("click", () => inputFoto.click());
+  document.getElementById("btn-escolher-foto").addEventListener("click", () => inputEscolherFoto.click());
+  document.getElementById("btn-tirar-foto").addEventListener("click", () => inputCamera.click());
 
   document.getElementById("btn-localizacao").addEventListener("click", async () => {
     const statusEl = document.getElementById("status-localizacao");
