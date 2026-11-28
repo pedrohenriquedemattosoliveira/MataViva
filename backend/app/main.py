@@ -1,0 +1,31 @@
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.config import settings
+from app.routers import denuncias, incidentes, saude
+
+Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(
+    title="MataViva",
+    description="API de apoio à resposta a incêndios em vegetação em Cotia (SP). "
+    "Não substitui o 193.",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+
+app.include_router(saude.router)
+app.include_router(denuncias.router)
+app.include_router(incidentes.router)

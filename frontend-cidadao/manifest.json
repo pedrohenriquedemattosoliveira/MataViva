@@ -1,0 +1,22 @@
+{
+  "name": "MataViva",
+  "short_name": "MataViva",
+  "description": "Denuncie incêndios em vegetação em Cotia. Ferramenta de apoio — em emergência, ligue 193.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#15803d",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

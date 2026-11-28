@@ -1,0 +1,44 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: mataviva-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mataviva}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mataviva}
+      POSTGRES_DB: ${POSTGRES_DB:-mataviva}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mataviva_db_data:/var/lib/postgresql/data
+      - ./data/init-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mataviva} -d ${POSTGRES_DB:-mataviva}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mataviva-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mataviva}:${POSTGRES_PASSWORD:-mataviva}@db:5432/${POSTGRES_DB:-mataviva}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - mataviva_uploads:/app/uploads
+
+volumes:
+  mataviva_db_data:
+  mataviva_uploads:

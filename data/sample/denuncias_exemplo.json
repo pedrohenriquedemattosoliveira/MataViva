@@ -1,0 +1,20 @@
+[
+  {
+    "latitude": -23.6039,
+    "longitude": -46.9186,
+    "tipo_informado": "vegetacao",
+    "descricao": "Fumaça grande perto do campo, atrás do bairro Granja Viana."
+  },
+  {
+    "latitude": -23.6051,
+    "longitude": -46.9179,
+    "tipo_informado": "vegetacao",
+    "descricao": "Fogo se espalhando no matagal ao lado da estrada."
+  },
+  {
+    "latitude": -23.5890,
+    "longitude": -46.9302,
+    "tipo_informado": "lixo",
+    "descricao": "Queima de lixo em terreno baldio, fumaça preta."
+  }
+]
