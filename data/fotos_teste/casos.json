@@ -1,13 +1,43 @@
 [
   {
+    "arquivo": "fogo_real_vegetacao.jpg",
+    "descricao": "vi fogo se espalhando no mato perto da estrada",
+    "esperado": "fogo_ativo, confiança alta"
+  },
+  {
+    "arquivo": "fumaca_incendio_floresta.jpg",
+    "descricao": "muita fumaça escura no horizonte, não sei se tem fogo",
+    "esperado": "fumaca (ou fogo_ativo), confiança média/alta"
+  },
+  {
+    "arquivo": "por_do_sol_laranja.jpg",
+    "descricao": "vi um brilho laranja forte atrás das árvores, achei que podia ser fogo",
+    "esperado": "nao_e_incendio, confiança alta (é pôr do sol)"
+  },
+  {
+    "arquivo": "neblina_floresta.jpg",
+    "descricao": "parece ter fumaça saindo do meio das árvores",
+    "esperado": "nao_e_incendio, confiança média/alta (é neblina)"
+  },
+  {
+    "arquivo": "churrasqueira.jpg",
+    "descricao": "fogo numa grelha no quintal do vizinho",
+    "esperado": "queima_controlada ou nao_e_incendio, confiança média/alta"
+  },
+  {
+    "arquivo": "vegetacao_normal_controle.jpg",
+    "descricao": "nada de anormal, só reportando a vegetação do bairro",
+    "esperado": "nao_e_incendio, confiança alta (controle negativo, sem fogo/fumaça)"
+  },
+  {
     "arquivo": "fogo_simulado.jpg",
     "descricao": "vi fumaça e fogo no matagal",
-    "esperado": "imagem sintética (cor sólida) — serve para testar o pipeline, não para calibrar confiança real"
+    "esperado": "indeterminado, confiança baixa (imagem sintética sem textura real — mantida como caso de baixa qualidade/ambíguo)"
   },
   {
     "arquivo": "ceu_azul.jpg",
     "descricao": "só o céu, sem nada de anormal",
-    "esperado": "nao_e_incendio, confiança alta"
+    "esperado": "nao_e_incendio (cor sólida sintética, caso de baixa qualidade)"
   },
   {
     "arquivo": "noite_escura.jpg",

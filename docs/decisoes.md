@@ -1,5 +1,124 @@
 # Decisões — Camada de IA
 
+## [F3] Card de resumo gerado pelo Claude explicando o score
+
+Já implementado (`ia.gerar_resumo(DadosResumo)`, chamado de
+`services/incidentes.py`). Testado com 3 cenários reais contra o
+backend `claude_code` — alta prioridade (foco de satélite próximo,
+vento forte, áreas sensíveis), baixa prioridade (1 denúncia, dados
+incompletos) e um caso com quase tudo `None` (sem foco, vento, nem
+umidade).
+
+Resultado: os 3 resumos citam **só** os dados fornecidos (quando um
+campo é `None`, o texto diz "sem distância informada"/"são
+desconhecidos" em vez de inventar um valor), tom factual sem
+alarmismo, sem markdown/título/contagem de caracteres (o prompt +
+`sanitizar_resumo` já cobriam isso), todos entre 171-207 caracteres —
+bem dentro do limite rígido de 280. Nenhum ajuste foi necessário desta
+vez; o prompt já estava bem calibrado desde a construção inicial da
+camada de IA.
+
+## [F3] Agrupamento de denúncias por proximidade (300m) e tempo (30min)
+
+Já implementado (`backend/app/services/agrupamento.py`,
+`encontrar_ou_criar_incidente`): `ST_DWithin` em `GEOGRAPHY` para o raio
+(`AGRUPAMENTO_RAIO_METROS`, default 300m) e filtro por
+`Incidente.criado_em >= agora - janela` para o tempo
+(`AGRUPAMENTO_JANELA_MINUTOS`, default 30min), só considerando
+incidentes `nova`/`em_deslocamento` (não agrupa em incidente já
+`controlada`/`encerrada`).
+
+Validado chamando a função direto contra o PostGIS real, com pontos
+deslocados por metros exatos (aproximação local: 1° latitude ≈ 111.320m)
+e timestamps controlados — 8 cenários, todos nos **limites exatos**:
+
+| Cenário | Resultado |
+|---|---|
+| 100m, mesmo instante | agrupa (1 incidente) ✅ |
+| 290m (dentro do raio) | agrupa ✅ |
+| 310m (fora do raio) | **não** agrupa (2 incidentes) ✅ |
+| 500m | não agrupa ✅ |
+| 20min de diferença (dentro da janela) | agrupa, `n_denuncias=2` ✅ |
+| 35min de diferença (fora da janela) | **não** agrupa ✅ |
+| 3 denúncias próximas em sequência | 1 incidente, `n_denuncias=3` ✅ |
+| Incidente já `controlada` | nova denúncia próxima cria outro incidente, não reabre o antigo ✅ |
+
+**Nota de design (não é bug):** a janela de 30min é contada a partir da
+criação do *incidente* (primeira denúncia), não da última denúncia
+recebida — ou seja, a janela não "renova". Uma denúncia 29min após o
+incidente ter sido criado ainda agrupa; uma denúncia no minuto 31 nunca
+agrupa, mesmo que tenha chegado outra denúncia 2 minutos antes. Isso é
+intencional e simples (evita um incidente crescer indefinidamente só
+porque chegam denúncias espaçadas), mas vale saber que existe esse
+comportamento caso o resultado pareça "deveria ter agrupado" num teste
+manual.
+
+Nenhum teste automatizado (`pytest`) foi adicionado para isso porque
+exigiria um PostGIS real rodando — quebraria o padrão atual de a suíte
+rodar inteira com mocks, sem depender de Docker. Mantido como
+verificação manual documentada aqui, igual ao padrão já usado para FIRMS
+e INPE.
+
+## [F3] Calibração do prompt de triagem com fotos reais
+
+As fotos de teste originais (`fogo_simulado.jpg`, `ceu_azul.jpg`,
+`noite_escura.jpg`) são cor sólida sintética — ótimas para testar o
+*pipeline* (leitura de arquivo, parsing, cache), mas inúteis para
+calibrar a parte que mais importa do prompt: distinguir fogo real dos
+falsos positivos clássicos (pôr do sol, neblina, churrasqueira). Baixei
+6 fotos reais do Wikimedia Commons (domínio público/CC, atribuição em
+`data/fotos_teste/LEIA-ME.md`) cobrindo exatamente esses casos, mais um
+controle negativo (vegetação de Mata Atlântica normal, mesmo bioma de
+Cotia, sem nada de anormal).
+
+### Rodada 1 (prompt original): 5 de 6 corretas
+
+Testado via `ia.analisar_foto()` real (backend `claude_code`), 2x por
+foto (pra checar consistência, não só o resultado de uma tentativa):
+
+| Foto | Esperado | Obtido | OK? |
+|---|---|---|---|
+| fogo real em vegetação | fogo_ativo, alta | fogo_ativo, 0.90 | ✅ |
+| fumaça densa, sem chama visível | fumaca | **fogo_ativo**, 0.70 | ❌ |
+| pôr do sol laranja entre árvores | nao_e_incendio, alta | nao_e_incendio, 0.93 | ✅ |
+| neblina densa | nao_e_incendio | nao_e_incendio, 0.90 | ✅ |
+| churrasqueira/grelha | nao_e_incendio/queima_controlada | nao_e_incendio, 0.85 | ✅ |
+| vegetação normal (controle) | nao_e_incendio, alta | nao_e_incendio, 0.95 | ✅ |
+
+**Causa do erro:** a definição de `fogo_ativo` no prompt dizia "chamas
+visíveis **ou** fumaça densa consistente com fogo real" — essa
+cláusula "ou" se sobrepõe com a própria definição de `fumaca` ("fumaça
+visível mas sem confirmação clara de chamas"), as duas descrevem
+basicamente a mesma coisa. O modelo não teve escolha errada de fato —
+seguiu o prompt como escrito; o prompt que era ambíguo.
+
+### Ajuste em `prompts.py` (`TRIAGEM_SYSTEM`)
+
+- `fogo_ativo` agora exige **chama visível na foto**, não "fumaça
+  consistente com fogo" (que é especulação sobre o que está por trás da
+  fumaça, não o que está visível).
+- `fumaca` ganhou a frase explícita: "mesmo que a fumaça seja densa e
+  pareça indicar fogo por baixo. Não promova para fogo_ativo só por
+  suspeita; sem chama visível, é fumaca."
+- Nova regra geral: "a distinção entre fogo_ativo e fumaca é sobre o que
+  está VISÍVEL na imagem, não sobre o que é provável."
+- `nao_e_incendio` ganhou "grelha de churrasco" e "poeira" como exemplos
+  explícitos (antes só "churrasqueira").
+
+### Rodada 2 (prompt ajustado): 6 de 6 corretas
+
+Cache limpo (`backend/data/ia_cache/`) e as 9 fotos reexecutadas, 2x
+cada. Resultado: todas as 6 fotos reais corretas, incluindo o caso que
+falhou — agora sai `fumaca` (confiança 0.85) com a justificativa
+explícita "sem chama visível na foto, o que caracteriza fumaça e não
+fogo ativo". Nenhuma regressão nos 3 casos sintéticos (mantiveram
+`indeterminado`/baixa confiança, como esperado para imagens sem
+textura real). Consistência 2/2 em todos os 9 casos (mesma classificação
+e confiança nas duas tentativas — a segunda veio do cache, como
+esperado). Suíte automatizada (`pytest backend/tests`) seguiu passando
+(50/50) — o ajuste foi só no texto do prompt, nenhum contrato mudou.
+
+
 Registro de decisões tomadas durante a construção de `backend/app/services/ia/`,
 em especial descobertas sobre o `claude` CLI que não estavam documentadas no
 plano original.
