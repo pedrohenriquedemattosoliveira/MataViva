@@ -1,0 +1,17 @@
+[
+  {
+    "arquivo": "fogo_simulado.jpg",
+    "descricao": "vi fumaça e fogo no matagal",
+    "esperado": "imagem sintética (cor sólida) — serve para testar o pipeline, não para calibrar confiança real"
+  },
+  {
+    "arquivo": "ceu_azul.jpg",
+    "descricao": "só o céu, sem nada de anormal",
+    "esperado": "nao_e_incendio, confiança alta"
+  },
+  {
+    "arquivo": "noite_escura.jpg",
+    "descricao": "foto meio escura, não sei se é fumaça",
+    "esperado": "indeterminado, confiança baixa"
+  }
+]

@@ -52,12 +52,22 @@ API FastAPI. Responsabilidades:
 Ver `docs/modelo-dados.md`. Três tabelas: `denuncias`, `incidentes`,
 `focos_satelite`, todas com colunas `GEOGRAPHY(Point, 4326)` e índices GIST.
 
-### 4. Triagem por IA (`backend/app/services/triagem_ia.py`)
-Claude recebe a foto + descrição e devolve
-`{e_incendio, tipo, confianca, justificativa}`. É **triagem com confiança**,
-não veredito — o objetivo é distinguir fogo real de fumaça/pôr do sol/
-neblina/churrasqueira/queima controlada, não autorizar ou negar uma
-emergência.
+### 4. Camada de IA (`backend/app/services/ia/`)
+Fachada única (`ia/__init__.py`) por onde passa toda chamada de IA do
+projeto — triagem de foto e resumo de incidente. Ordem de resolução:
+cache em disco → backend configurado (`IA_BACKEND=claude_code|api`) →
+fallback "indeterminado". Nenhuma falha de IA chega ao endpoint como
+exceção. Dois backends com o mesmo contrato:
+- `claude_code`: CLI local (`claude -p`), sem chave de API — uso restrito a
+  desenvolvimento/demo.
+- `api`: SDK `anthropic`, com `ANTHROPIC_API_KEY` — fallback e caminho
+  futuro.
+
+A triagem devolve `{e_incendio, tipo, confianca, justificativa, origem}`.
+É **triagem com confiança**, não veredito — o objetivo é distinguir fogo
+real de fumaça/pôr do sol/neblina/churrasqueira/queima controlada, não
+autorizar ou negar uma emergência. Detalhes de implementação (flags do
+CLI, parsing defensivo, cache) em `docs/decisoes.md`.
 
 ### 5. Agrupamento de duplicatas (`backend/app/services/agrupamento.py`)
 Usa `ST_DWithin` em `GEOGRAPHY` para achar um incidente "nova"/"em
@@ -67,8 +77,8 @@ deslocamento" criado dentro da janela de tempo configurada
 
 ### 6. Score de prioridade (`backend/app/services/score_prioridade.py`)
 Regra transparente e auditável (soma de pesos documentados no próprio
-arquivo). O LLM **não** decide o score — ele só explica o resultado em
-`resumo_ia.py`.
+arquivo). O LLM **não** decide o score — ele só explica o resultado via
+`ia.gerar_resumo()`.
 
 ### 7. Dashboard (`dashboard/`)
 React + Leaflet + leaflet.heat. Mapa de calor com os incidentes (peso =

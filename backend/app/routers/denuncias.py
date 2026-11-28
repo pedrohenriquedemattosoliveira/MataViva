@@ -1,4 +1,3 @@
-import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,11 +11,10 @@ from app.core.geo import latitude_longitude
 from app.database import get_db
 from app.models.denuncia import Denuncia
 from app.schemas.denuncia import DenunciaOut, DenunciaStatusUpdate
+from app.services import ia as ia_fachada
 from app.services.agrupamento import encontrar_ou_criar_incidente
 from app.services.incidentes import atualizar_incidente
-from app.services.triagem_ia import triar_denuncia
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/denuncias", tags=["denuncias"])
 
 EXTENSOES_PERMITIDAS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
@@ -69,14 +67,11 @@ def criar_denuncia(
         status="nova",
     )
 
-    try:
-        triagem = triar_denuncia(foto_bytes, foto.content_type, descricao)
-        denuncia.e_incendio = triagem.e_incendio
-        denuncia.tipo_ia = triagem.tipo
-        denuncia.confianca = triagem.confianca
-        denuncia.justificativa = triagem.justificativa
-    except Exception:
-        logger.warning("Falha na triagem por IA; denúncia seguirá sem classificação automática.", exc_info=True)
+    resultado_ia = ia_fachada.analisar_foto(str(caminho_arquivo), descricao)
+    denuncia.e_incendio = resultado_ia.e_incendio
+    denuncia.tipo_ia = resultado_ia.tipo
+    denuncia.confianca = resultado_ia.confianca
+    denuncia.justificativa = resultado_ia.justificativa
 
     db.add(denuncia)
     db.flush()

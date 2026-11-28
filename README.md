@@ -70,6 +70,41 @@ Operador atualiza status (nova → em deslocamento → controlada)
 
 A API fica em `http://localhost:8000` (docs interativas em `/docs`).
 
+## Como configurar a IA
+
+Toda chamada de IA (triagem de foto, resumo de incidente) passa por uma
+fachada única em `backend/app/services/ia/`. Três modos, controlados pelo
+`.env` — trocar não exige mudar código:
+
+1. **`IA_BACKEND=claude_code`** (padrão, dev/demo) — usa o CLI local do
+   Claude Code (`claude -p`), sem precisar de `ANTHROPIC_API_KEY`. Exige o
+   CLI instalado e logado na máquina que roda o backend.
+2. **`IA_BACKEND=api`** — usa a API da Anthropic via SDK `anthropic`.
+   Precisa de `ANTHROPIC_API_KEY` no `.env`.
+3. **`IA_MODO=cache_only`** — nunca chama nenhum backend; só usa o que já
+   estiver em `IA_CACHE_DIR`. Ideal para a demo em si: sem internet, sem
+   depender do CLI estar instalado na hora da apresentação.
+
+Fluxo recomendado para o dia da demo:
+
+```bash
+# Antes da demo, com o claude_code logado, popula o cache:
+python backend/scripts/precalcular_demo.py
+
+# Na demo, trava em modo cache (não chama nada ao vivo):
+# .env -> IA_MODO=cache_only
+```
+
+Para testar uma foto específica de ponta a ponta (fora dos testes
+automatizados):
+
+```bash
+python backend/scripts/teste_ia_manual.py caminho/da/foto.jpg "descrição opcional"
+```
+
+Detalhes de implementação (flags do CLI, por que `--add-dir` é obrigatório,
+limitações descobertas) estão em `docs/decisoes.md`.
+
 ## Tecnologias
 
 - **Backend**: Python, FastAPI, Pydantic, SQLAlchemy + GeoAlchemy2

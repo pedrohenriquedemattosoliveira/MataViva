@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     agrupamento_raio_metros: int = 300
     agrupamento_janela_minutos: int = 30
 
+    ia_backend: str = "claude_code"
+    ia_modo: str = "normal"
+    ia_cache_dir: str = "./data/ia_cache"
+    ia_timeout_s: int = 60
+    ia_max_tentativas: int = 2
+    claude_cli_path: str = "claude"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origem.strip() for origem in self.cors_origins.split(",") if origem.strip()]

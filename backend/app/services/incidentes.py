@@ -1,6 +1,6 @@
 """Recalcula o score e o resumo de um incidente após uma nova denúncia entrar nele."""
 import logging
-from collections import Counter
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -8,10 +8,24 @@ from app.core.geo import latitude_longitude
 from app.models.incidente import Incidente
 from app.services import clima as clima_service
 from app.services import focos_satelite as focos_service
-from app.services import resumo_ia as resumo_service
+from app.services import ia as ia_fachada
+from app.services.ia.schemas import DadosResumo
 from app.services.score_prioridade import EntradaScore, calcular_score
 
 logger = logging.getLogger(__name__)
+
+# Limiares de score -> rótulo de prioridade, só para o texto do resumo
+# (o score numérico em si, usado para ordenar o dashboard, não muda).
+LIMIAR_PRIORIDADE_ALTA = 70
+LIMIAR_PRIORIDADE_MEDIA = 40
+
+
+def _rotular_prioridade(score: float) -> str:
+    if score >= LIMIAR_PRIORIDADE_ALTA:
+        return "alta"
+    if score >= LIMIAR_PRIORIDADE_MEDIA:
+        return "media"
+    return "baixa"
 
 
 def atualizar_incidente(db: Session, incidente: Incidente) -> None:
@@ -40,18 +54,19 @@ def atualizar_incidente(db: Session, incidente: Incidente) -> None:
     incidente.score = score_detalhe["total"]
     incidente.score_detalhe = score_detalhe
 
-    tipos = Counter(d.tipo_ia or d.tipo_informado for d in incidente.denuncias if (d.tipo_ia or d.tipo_informado))
-    tipo_predominante = tipos.most_common(1)[0][0] if tipos else "indeterminado"
+    distancia_foco = focos_service.distancia_foco_mais_proximo(db, latitude, longitude)
+    minutos_desde_primeira = max(
+        int((datetime.now(timezone.utc) - incidente.criado_em).total_seconds() // 60), 0
+    )
 
-    try:
-        incidente.resumo_ia = resumo_service.gerar_resumo(
-            n_denuncias=incidente.n_denuncias,
-            score=score_detalhe["total"],
-            score_detalhe=score_detalhe,
-            tipo_predominante=tipo_predominante,
-            tem_foco_satelite=tem_foco_proximo,
-            vento_kmh=vento_kmh,
-            umidade_pct=umidade_pct,
-        )
-    except Exception:
-        logger.warning("Falha ao gerar resumo IA para incidente %s", incidente.id, exc_info=True)
+    dados_resumo = DadosResumo(
+        n_denuncias=incidente.n_denuncias,
+        minutos_desde_primeira=minutos_desde_primeira,
+        foco_satelite_distancia_m=distancia_foco,
+        vento_kmh=vento_kmh,
+        umidade_pct=umidade_pct,
+        proximidade=[],  # cruzamento com OSM/Overpass fica fora do MVP
+        score=score_detalhe["total"],
+        prioridade=_rotular_prioridade(score_detalhe["total"]),
+    )
+    incidente.resumo_ia = ia_fachada.gerar_resumo(dados_resumo)

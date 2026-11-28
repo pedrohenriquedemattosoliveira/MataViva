@@ -20,6 +20,7 @@ dist/
 
 # Uploads e dados locais
 backend/uploads/
+backend/data/ia_cache/
 data/raw/
 *.sqlite3
 

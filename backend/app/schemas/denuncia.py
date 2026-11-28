@@ -16,13 +16,6 @@ class DenunciaStatusUpdate(BaseModel):
     status: str = Field(..., pattern="^(" + "|".join(STATUS_VALIDOS) + ")$")
 
 
-class TriagemIA(BaseModel):
-    e_incendio: bool
-    tipo: str
-    confianca: float = Field(..., ge=0, le=1)
-    justificativa: str
-
-
 class DenunciaOut(BaseModel):
     id: int
     criado_em: datetime

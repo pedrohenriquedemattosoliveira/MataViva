@@ -5,6 +5,14 @@ Uso:
 
 Requer FIRMS_MAP_KEY e DATABASE_URL no .env (veja .env.example).
 Documentação da API: https://firms.modaps.eosdis.nasa.gov/api/area/
+
+Consulta os dois sensores VIIRS atualmente ativos (NOAA-20 e NOAA-21).
+VIIRS_SNPP_NRT foi testado e excluído por padrão — ver docs/decisoes.md:
+em 2026-11-27 esse sensor estava com a ingestão NRT da NASA parada desde
+2026-11-02 (~25 dias de atraso), então qualquer consulta aos últimos 1-5
+dias dele vem sempre vazia. Antes de reativá-lo, confira
+https://firms.modaps.eosdis.nasa.gov/api/data_availability/csv/{MAP_KEY}/ALL
+para ver se o `max_date` já voltou a acompanhar o dia atual.
 """
 import csv
 import io
@@ -19,20 +27,26 @@ DATABASE_URL = os.environ["DATABASE_URL"].replace("postgresql+psycopg2://", "pos
 
 # Bounding box aproximado do município de Cotia (SP): west,south,east,north
 COTIA_BBOX = "-47.05,-23.70,-46.80,-23.50"
-SENSOR = "VIIRS_SNPP_NRT"
-DIAS = 1
-
-FIRMS_URL = (
-    f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/"
-    f"{FIRMS_MAP_KEY}/{SENSOR}/{COTIA_BBOX}/{DIAS}"
-)
+SENSORES = ["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"]
+DIAS = 1  # a API só aceita day_range entre 1 e 5
 
 
 def buscar_focos() -> list[dict]:
-    resposta = httpx.get(FIRMS_URL, timeout=30)
-    resposta.raise_for_status()
-    leitor = csv.DictReader(io.StringIO(resposta.text))
-    return list(leitor)
+    """Busca focos nos sensores VIIRS ativos e devolve a lista combinada.
+
+    Cada item ganha a chave "sensor" com a fonte real de onde veio
+    (não existe mais um único SENSOR fixo, já que consultamos mais de um).
+    """
+    focos = []
+    for sensor in SENSORES:
+        url = f"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{FIRMS_MAP_KEY}/{sensor}/{COTIA_BBOX}/{DIAS}"
+        resposta = httpx.get(url, timeout=30)
+        resposta.raise_for_status()
+        leitor = csv.DictReader(io.StringIO(resposta.text))
+        for linha in leitor:
+            linha["sensor"] = sensor
+            focos.append(linha)
+    return focos
 
 
 def inserir_focos(focos: list[dict]) -> int:
@@ -56,7 +70,7 @@ def inserir_focos(focos: list[dict]) -> int:
                         detectado_em,
                         float(foco["longitude"]),
                         float(foco["latitude"]),
-                        SENSOR,
+                        foco["sensor"],
                         foco.get("confidence"),
                         float(foco.get("frp", 0) or 0),
                     ),
@@ -70,4 +84,4 @@ def inserir_focos(focos: list[dict]) -> int:
 if __name__ == "__main__":
     focos = buscar_focos()
     total = inserir_focos(focos)
-    print(f"{total} focos de calor importados para Cotia.")
+    print(f"{total} foco(s) de calor importados para Cotia (sensores: {', '.join(SENSORES)}).")

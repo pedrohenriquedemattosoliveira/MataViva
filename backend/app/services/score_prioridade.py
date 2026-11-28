@@ -1,7 +1,7 @@
 """Score de prioridade por regra TRANSPARENTE (não é o LLM que decide).
 
 O score é a soma de pesos explicáveis. O Claude só é usado depois para
-traduzir esses números num resumo em linguagem natural (veja resumo_ia.py).
+traduzir esses números num resumo em linguagem natural (veja app/services/ia/).
 
 Faixas (0-100):
 - n_denuncias:            até 25 pontos (mais relatos independentes = mais grave)
