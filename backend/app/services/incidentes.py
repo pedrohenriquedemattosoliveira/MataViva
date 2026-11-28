@@ -9,8 +9,13 @@ from app.models.incidente import Incidente
 from app.services import clima as clima_service
 from app.services import focos_satelite as focos_service
 from app.services import ia as ia_fachada
+from app.services import proximidade as proximidade_service
 from app.services.ia.schemas import DadosResumo
 from app.services.score_prioridade import EntradaScore, calcular_score
+
+# Mesmos limiares de distância usados em score_prioridade._score_proximidade_sensivel,
+# só para decidir se "casas" entra na lista de proximidade do resumo.
+RAIO_PROXIMIDADE_SENSIVEL_M = 1000
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +46,19 @@ def atualizar_incidente(db: Session, incidente: Incidente) -> None:
 
     tem_foco_proximo = focos_service.existe_foco_proximo(db, latitude, longitude)
 
+    try:
+        distancia_casa = proximidade_service.distancia_casa_mais_proxima(latitude, longitude)
+    except Exception:
+        logger.warning("Falha ao consultar Overpass para incidente %s", incidente.id, exc_info=True)
+        distancia_casa = None
+
     score_detalhe = calcular_score(
         EntradaScore(
             n_denuncias=incidente.n_denuncias,
             tem_foco_satelite_proximo=tem_foco_proximo,
             velocidade_vento_kmh=vento_kmh,
             umidade_relativa_pct=umidade_pct,
-            distancia_area_sensivel_m=None,  # TODO: cruzar com OSM/Overpass (fora do MVP)
+            distancia_area_sensivel_m=distancia_casa,
         )
     )
 
@@ -59,13 +70,17 @@ def atualizar_incidente(db: Session, incidente: Incidente) -> None:
         int((datetime.now(timezone.utc) - incidente.criado_em).total_seconds() // 60), 0
     )
 
+    proximidade = []
+    if distancia_casa is not None and distancia_casa <= RAIO_PROXIMIDADE_SENSIVEL_M:
+        proximidade.append("casas")
+
     dados_resumo = DadosResumo(
         n_denuncias=incidente.n_denuncias,
         minutos_desde_primeira=minutos_desde_primeira,
         foco_satelite_distancia_m=distancia_foco,
         vento_kmh=vento_kmh,
         umidade_pct=umidade_pct,
-        proximidade=[],  # cruzamento com OSM/Overpass fica fora do MVP
+        proximidade=proximidade,
         score=score_detalhe["total"],
         prioridade=_rotular_prioridade(score_detalhe["total"]),
     )

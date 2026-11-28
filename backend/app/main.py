@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.routers import denuncias, incidentes, saude
+from app.routers import denuncias, focos_satelite, incidentes, saude
 
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
@@ -29,3 +29,4 @@ app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads"
 app.include_router(saude.router)
 app.include_router(denuncias.router)
 app.include_router(incidentes.router)
+app.include_router(focos_satelite.router)

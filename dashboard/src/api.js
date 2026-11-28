@@ -6,6 +6,12 @@ export async function listarIncidentes() {
   return resposta.json();
 }
 
+export async function listarFocos() {
+  const resposta = await fetch(`${API_BASE_URL}/focos`);
+  if (!resposta.ok) throw new Error("Não foi possível carregar os focos de satélite.");
+  return resposta.json();
+}
+
 export async function atualizarStatusIncidente(incidenteId, status) {
   const resposta = await fetch(`${API_BASE_URL}/incidentes/${incidenteId}/status`, {
     method: "PATCH",

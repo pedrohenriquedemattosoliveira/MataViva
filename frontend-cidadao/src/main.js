@@ -10,7 +10,7 @@ let localizacao = null;
 
 function renderFormulario() {
   app.innerHTML = `
-    <header class="bg-alerta px-4 py-3 text-center text-sm font-semibold text-white">
+    <header class="sticky top-0 z-10 bg-alerta px-4 py-3 text-center text-sm font-semibold text-white shadow-md">
       Em emergência, ligue 193 (Corpo de Bombeiros)
     </header>
 
@@ -140,7 +140,7 @@ function renderFormulario() {
 
 function renderConfirmacao(denuncia) {
   app.innerHTML = `
-    <header class="bg-alerta px-4 py-3 text-center text-sm font-semibold text-white">
+    <header class="sticky top-0 z-10 bg-alerta px-4 py-3 text-center text-sm font-semibold text-white shadow-md">
       Em emergência, ligue 193 (Corpo de Bombeiros)
     </header>
 
