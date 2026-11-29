@@ -22,7 +22,8 @@
         {
           "locationWhenInUsePermission": "O MataViva usa sua localização para registrar onde está a ocorrência."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "android": {
       "package": "com.pedro_martes00.matavivacidadao"

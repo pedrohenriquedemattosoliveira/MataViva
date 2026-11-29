@@ -7,7 +7,7 @@ export default function ListaOcorrencias({
   mensagemVazia = "Nenhum incidente registrado ainda.",
 }) {
   if (incidentes.length === 0) {
-    return <p className="text-sm text-gray-500">{mensagemVazia}</p>;
+    return <p className="glass px-4 py-3 text-sm text-slate-400">{mensagemVazia}</p>;
   }
 
   return (
